@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#08111f">
+<title>WORM ARENA · 온라인 지렁이 대전</title>
+<style>
+  :root{color-scheme:dark;--bg:#08111f;--panel:rgba(11,23,42,.86);--line:rgba(145,190,255,.18);--cyan:#61e5ff;--text:#eff7ff;--muted:#95aac5}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:Inter,system-ui,-apple-system,"Noto Sans KR",sans-serif;color:var(--text)}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+  .glass{background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.25);backdrop-filter:blur(10px)}
+  #topbar{position:fixed;left:16px;right:16px;top:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none}
+  .brand{padding:10px 14px;border-radius:14px;display:flex;align-items:center;gap:10px}
+  .brand-mark{width:30px;height:30px;border-radius:10px;background:linear-gradient(135deg,#51e1ff,#8879ff);display:grid;place-items:center;font-size:19px;box-shadow:0 0 22px #51e1ff55}
+  .brand strong{font-size:14px;letter-spacing:1.4px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.6px;margin-top:1px}
+  #connection{padding:10px 13px;border-radius:12px;font-size:12px;color:#c7d8ed;display:flex;align-items:center;gap:8px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#ffbb55;box-shadow:0 0 10px currentColor}.dot.good{background:#61e6a8}.dot.bad{background:#ff6d83}
+  #leftHud{position:fixed;left:16px;top:82px;width:190px;display:grid;gap:9px;pointer-events:none}
+  .hud-card{padding:12px 14px;border-radius:14px}
+  .hud-label{font-size:10px;letter-spacing:1px;color:var(--muted);font-weight:800}
+  .hud-value{font-size:22px;font-weight:900;line-height:1.25;margin-top:2px;font-variant-numeric:tabular-nums}
+  #boostWrap{margin-top:7px;height:7px;border-radius:9px;background:#24344c;overflow:hidden}
+  #boostBar{height:100%;width:100%;border-radius:9px;background:linear-gradient(90deg,#48dfff,#9a8cff);transition:width .08s linear}
+  #rightHud{position:fixed;right:16px;top:82px;width:210px;padding:13px 14px;border-radius:15px;pointer-events:none}
+  #rightHud h3{margin:0 0 10px;font-size:11px;letter-spacing:1.2px;color:#a9c0df}
+  .rank-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px}
+  .rank-num{width:18px;color:#8196b1;font-weight:800}.rank-dot{width:9px;height:9px;border-radius:50%;flex:none}.rank-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank-score{font-weight:800;color:#eaf7ff;font-variant-numeric:tabular-nums}
+  #bottomHint{position:fixed;left:50%;bottom:15px;transform:translateX(-50%);padding:9px 14px;border-radius:12px;color:#bdd0e8;font-size:11px;white-space:nowrap;pointer-events:none}
+  #minimapWrap{position:fixed;right:16px;bottom:16px;width:150px;height:112px;border-radius:12px;overflow:hidden;pointer-events:none}
+  #minimap{width:100%;height:100%;display:block}
+  #notice{position:fixed;left:50%;top:75px;transform:translate(-50%,-8px);opacity:0;padding:9px 15px;border-radius:999px;background:rgba(8,18,34,.9);border:1px solid #38516e;color:#dcecff;font-size:12px;transition:opacity .2s,transform .2s;pointer-events:none;white-space:nowrap}
+  #notice.show{opacity:1;transform:translate(-50%,0)}
+  #overlay{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,rgba(39,88,143,.25),rgba(3,8,17,.91) 70%);padding:18px;z-index:5}
+  #joinCard{width:min(440px,100%);border-radius:24px;padding:26px;background:rgba(9,20,38,.94);border:1px solid rgba(125,185,255,.24);box-shadow:0 25px 90px #0009}
+  .hero-icon{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;font-size:36px;background:linear-gradient(140deg,#51e1ff24,#9d7bff2c);border:1px solid #7bdfff55;margin:0 auto 14px}
+  #joinCard h1{margin:0;text-align:center;font-size:25px;letter-spacing:1px}.sub{text-align:center;color:#9bb0ca;font-size:12px;margin:8px 0 21px;line-height:1.6}
+  label{font-size:11px;color:#a9bdd6;font-weight:700;display:block;margin-bottom:7px}
+  input{width:100%;height:46px;border-radius:12px;border:1px solid #344d6c;background:#0b1930;color:#fff;padding:0 13px;font-size:15px;outline:none}
+  input:focus{border-color:#62ddff;box-shadow:0 0 0 3px #62ddff1c}
+  button{width:100%;height:48px;margin-top:13px;border:0;border-radius:13px;background:linear-gradient(100deg,#43cfff,#8777ff);color:#071426;font-size:15px;font-weight:900;cursor:pointer;box-shadow:0 8px 25px #4daeff33}
+  button:disabled{opacity:.6;cursor:wait}
+  #error{min-height:18px;color:#ff8191;font-size:11px;text-align:center;margin-top:10px}
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:17px}
+  .rule{background:#12223b;border:1px solid #263b58;border-radius:11px;padding:10px;color:#b8cbe2;font-size:10px;line-height:1.5}
+  .rule b{color:#eff8ff;display:block;font-size:11px;margin-bottom:2px}
+  #respawn{position:fixed;inset:0;display:none;place-items:center;pointer-events:none;z-index:3;text-align:center;text-shadow:0 3px 18px #000}
+  #respawn strong{display:block;font-size:28px}.respawn-sub{margin-top:7px;color:#d2deef;font-size:13px}
+  @media(max-width:700px){#leftHud{top:72px;width:130px;left:9px}.hud-card{padding:9px 10px}.hud-value{font-size:18px}#rightHud{top:72px;right:9px;width:155px;padding:10px}#rightHud h3{margin-bottom:5px}.rank-row{font-size:10px;padding:4px 0}#topbar{left:9px;right:9px;top:9px}.brand{padding:8px 10px}.brand strong{font-size:11px}#connection{padding:8px 9px;font-size:10px}#minimapWrap{width:105px;height:80px;right:9px;bottom:9px}#bottomHint{bottom:8px;font-size:9px;max-width:76%;overflow:hidden;text-overflow:ellipsis}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="topbar">
+  <div class="brand glass"><div class="brand-mark">〰</div><div><strong>WORM ARENA</strong><small>ONE WORLD · UP TO 20 PLAYERS</small></div></div>
+  <div id="connection" class="glass"><span id="statusDot" class="dot"></span><span id="statusText">서버 연결 대기 중</span></div>
+</div>
+<div id="leftHud">
+  <div class="hud-card glass"><div class="hud-label">MY SCORE</div><div class="hud-value" id="score">0</div></div>
+  <div class="hud-card glass"><div class="hud-label">BOOST ENERGY</div><div id="boostWrap"><div id="boostBar"></div></div><div style="font-size:9px;color:#91a8c4;margin-top:6px">SPACE 또는 마우스 오른쪽 버튼</div></div>
+</div>
+<div id="rightHud" class="glass"><h3>🏆 TOP PLAYERS</h3><div id="leaderboard"><div style="color:#8ea4c1;font-size:11px">아직 참가자가 없어요</div></div></div>
+<div id="bottomHint" class="glass">마우스를 움직여 방향 조절 · 빛나는 먹이를 먹고 성장 · 다른 지렁이 몸에 닿으면 탈락</div>
+<div id="minimapWrap" class="glass"><canvas id="minimap" width="300" height="224"></canvas></div>
+<div id="notice"></div>
+<div id="respawn"><div><strong>다시 태어나는 중…</strong><div class="respawn-sub">잠시 후 자동으로 재출발해요.</div></div></div>
+<div id="overlay">
+  <div id="joinCard">
+    <div class="hero-icon">🐛</div>
+    <h1>WORM ARENA</h1>
+    <div class="sub">친구들과 같은 맵에서 실시간으로 대결하세요.<br>먹이를 먹고 커져서 최강의 지렁이가 되어 보세요!</div>
+    <label for="nickname">닉네임</label>
+    <input id="nickname" maxlength="12" autocomplete="nickname" placeholder="닉네임 입력 (최대 12글자)" value="플레이어">
+    <button id="joinButton">온라인 게임 참가</button>
+    <div id="error"></div>
+    <div class="rules">
+      <div class="rule"><b>🖱️ 이동</b>마우스를 움직이면 그 방향으로 이동해요.</div>
+      <div class="rule"><b>⚡ 부스트</b>Space 또는 마우스 오른쪽 버튼을 누르세요.</div>
+      <div class="rule"><b>✨ 성장</b>맵의 빛나는 구슬을 먹으면 점수가 올라가요.</div>
+      <div class="rule"><b>💥 충돌</b>다른 지렁이의 몸에 닿으면 잠시 후 재출발해요.</div>
+    </div>
+  </div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const mini = document.getElementById('minimap');
+  const mctx = mini.getContext('2d');
+  const overlay = document.getElementById('overlay');
+  const joinButton = document.getElementById('joinButton');
+  const nameInput = document.getElementById('nickname');
+  const errorBox = document.getElementById('error');
+  const statusText = document.getElementById('statusText');
+  const statusDot = document.getElementById('statusDot');
+  const scoreEl = document.getElementById('score');
+  const boostBar = document.getElementById('boostBar');
+  const leaderboard = document.getElementById('leaderboard');
+  const respawnEl = document.getElementById('respawn');
+  const noticeEl = document.getElementById('notice');
+
+  let socket = null;
+  let myId = null;
+  let snapshot = null;
+  let pointer = { x: innerWidth * 0.72, y: innerHeight * 0.5 };
+  let boost = false;
+  let joined = false;
+  let noticeTimer = 0;
+  let lastInputSend = 0;
+  let dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.floor(innerWidth * dpr);
+    canvas.height = Math.floor(innerHeight * dpr);
+    canvas.style.width = innerWidth + 'px';
+    canvas.style.height = innerHeight + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function setStatus(text, state) {
+    statusText.textContent = text;
+    statusDot.className = 'dot' + (state ? ' ' + state : '');
+  }
+  function showNotice(text) {
+    noticeEl.textContent = text;
+    noticeEl.classList.add('show');
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => noticeEl.classList.remove('show'), 1900);
+  }
+
+  joinButton.addEventListener('click', () => {
+    if (joined) return;
+    const name = (nameInput.value || '플레이어').trim().slice(0, 12) || '플레이어';
+    joinButton.disabled = true;
+    joinButton.textContent = '서버에 연결 중…';
+    errorBox.textContent = '';
+    setStatus('서버 연결 중', '');
+    socket = io({ reconnection: true, reconnectionAttempts: 12, timeout: 10000 });
+    socket.on('connect', () => socket.emit('join', { name }));
+    socket.on('welcome', data => {
+      myId = data.id;
+      joined = true;
+      overlay.style.display = 'none';
+      setStatus(`온라인 · ${data.playerCount}/${data.maxPlayers}명`, 'good');
+      showNotice('같은 맵에 입장했어요! 행운을 빌어요.');
+    });
+    socket.on('joinError', message => {
+      errorBox.textContent = message;
+      joinButton.disabled = false;
+      joinButton.textContent = '다시 시도';
+      setStatus('입장할 수 없음', 'bad');
+    });
+    socket.on('state', data => {
+      snapshot = data;
+      const mine = data.players.find(p => p.id === myId);
+      if (mine) {
+        scoreEl.textContent = mine.score.toLocaleString('ko-KR');
+        boostBar.style.width = Math.max(0, mine.boostEnergy) + '%';
+        respawnEl.style.display = mine.alive ? 'none' : 'grid';
+      }
+      setStatus(`온라인 · ${data.playerCount}/${data.maxPlayers}명`, 'good');
+      renderLeaderboard(data.leaderboard || []);
+    });
+    socket.on('notice', data => showNotice(data.text || ''));
+    socket.on('disconnect', () => {
+      if (joined) setStatus('연결이 끊겼어요 · 재연결 중', 'bad');
+      else setStatus('서버 연결 끊김', 'bad');
+    });
+    socket.on('connect_error', () => {
+      setStatus('서버 연결 실패', 'bad');
+      errorBox.textContent = '게임 서버에 연결하지 못했어요. 서버 배포가 완료됐는지 확인해 주세요.';
+      joinButton.disabled = false;
+      joinButton.textContent = '다시 시도';
+    });
+  });
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') joinButton.click(); });
+
+  function renderLeaderboard(rows) {
+    if (!rows.length) { leaderboard.innerHTML = '<div style="color:#8ea4c1;font-size:11px">아직 참가자가 없어요</div>'; return; }
+    leaderboard.innerHTML = rows.map((p, i) => `<div class="rank-row"><span class="rank-num">${i + 1}</span><span class="rank-dot" style="background:${safeColor(p.color)}"></span><span class="rank-name">${escapeHtml(p.name)}${p.id === myId ? ' (나)' : ''}</span><span class="rank-score">${Number(p.score).toLocaleString('ko-KR')}</span></div>`).join('');
+  }
+  function safeColor(value) { return /^#[0-9a-f]{6}$/i.test(value || '') ? value : '#61e5ff'; }
+  function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  function setPointer(e) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = e.clientX - rect.left;
+    pointer.y = e.clientY - rect.top;
+  }
+  canvas.addEventListener('pointermove', setPointer);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => { if (e.button === 2) { boost = true; e.preventDefault(); } });
+  window.addEventListener('pointerup', e => { if (e.button === 2) boost = false; });
+  window.addEventListener('keydown', e => { if (e.code === 'Space') { boost = true; e.preventDefault(); } });
+  window.addEventListener('keyup', e => { if (e.code === 'Space') boost = false; });
+  window.addEventListener('blur', () => { boost = false; });
+
+  function sendInput(now) {
+    if (!socket || !socket.connected || !myId || !snapshot || now - lastInputSend < 50) return;
+    const me = snapshot.players.find(p => p.id === myId);
+    if (!me || !me.alive) return;
+    const cx = innerWidth / 2;
+    const cy = innerHeight / 2;
+    const angle = Math.atan2(pointer.y - cy, pointer.x - cx);
+    socket.emit('input', { angle, boost });
+    lastInputSend = now;
+  }
+
+  function drawGrid(camX, camY, w, h) {
+    const step = 90;
+    const startX = Math.floor((camX - w / 2) / step) * step;
+    const endX = camX + w / 2 + step;
+    const startY = Math.floor((camY - h / 2) / step) * step;
+    const endY = camY + h / 2 + step;
+    ctx.strokeStyle = 'rgba(90,145,200,.075)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = startX; x <= endX; x += step) { const sx = x - camX + w / 2; ctx.moveTo(sx, 0); ctx.lineTo(sx, h); }
+    for (let y = startY; y <= endY; y += step) { const sy = y - camY + h / 2; ctx.moveTo(0, sy); ctx.lineTo(w, sy); }
+    ctx.stroke();
+  }
+
+  function drawFood(food, camX, camY, w, h) {
+    for (const f of food) {
+      const x = f.x - camX + w / 2;
+      const y = f.y - camY + h / 2;
+      if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+      ctx.globalAlpha = .18;
+      ctx.fillStyle = f.color;
+      ctx.beginPath(); ctx.arc(x, y, f.r * 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = f.color;
+      ctx.beginPath(); ctx.arc(x, y, f.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffffaa';
+      ctx.beginPath(); ctx.arc(x - f.r * .25, y - f.r * .25, Math.max(1, f.r * .24), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function drawSnake(p, camX, camY, w, h) {
+    if (!p.body || !p.body.length) return;
+    const points = p.body;
+    const headX = p.x - camX + w / 2;
+    const headY = p.y - camY + h / 2;
+    if (!p.alive) return;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < points.length; i++) {
+      const x = points[i].x - camX + w / 2;
+      const y = points[i].y - camY + h / 2;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 21; ctx.stroke();
+    ctx.strokeStyle = safeColor(p.color); ctx.lineWidth = 17; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 4; ctx.stroke();
+    // Head and eyes.
+    ctx.fillStyle = safeColor(p.color);
+    ctx.beginPath(); ctx.arc(headX, headY, 10, 0, Math.PI * 2); ctx.fill();
+    const ex = Math.cos(p.angle), ey = Math.sin(p.angle);
+    const sideX = -ey, sideY = ex;
+    for (const side of [-1, 1]) {
+      const ox = headX + ex * 3 + sideX * side * 4;
+      const oy = headY + ey * 3 + sideY * side * 4;
+      ctx.fillStyle = '#f7fbff'; ctx.beginPath(); ctx.arc(ox, oy, 3.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#142338'; ctx.beginPath(); ctx.arc(ox + ex * 1.1, oy + ey * 1.1, 1.45, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.font = p.id === myId ? 'bold 12px system-ui' : '11px system-ui';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(4,10,20,.8)';
+    ctx.strokeText(p.name, headX, headY - 18);
+    ctx.fillStyle = p.id === myId ? '#ffffff' : '#d5e5f7';
+    ctx.fillText(p.name, headX, headY - 18);
+  }
+
+  function drawMinimap(data) {
+    const w = mini.width, h = mini.height;
+    mctx.clearRect(0, 0, w, h);
+    mctx.fillStyle = 'rgba(6,16,31,.92)'; mctx.fillRect(0, 0, w, h);
+    mctx.strokeStyle = 'rgba(130,180,230,.5)'; mctx.lineWidth = 2; mctx.strokeRect(1, 1, w - 2, h - 2);
+    if (!data) return;
+    for (const p of data.players) {
+      if (!p.alive) continue;
+      mctx.fillStyle = safeColor(p.color);
+      const x = p.x / data.world.width * w;
+      const y = p.y / data.world.height * h;
+      mctx.beginPath(); mctx.arc(x, y, p.id === myId ? 5 : 3.3, 0, Math.PI * 2); mctx.fill();
+    }
+  }
+
+  function render(now) {
+    sendInput(now);
+    const w = innerWidth, h = innerHeight;
+    ctx.fillStyle = '#081321'; ctx.fillRect(0, 0, w, h);
+    let camX = 1800, camY = 1300;
+    if (snapshot) {
+      const me = snapshot.players.find(p => p.id === myId);
+      if (me) { camX = me.x; camY = me.y; }
+      drawGrid(camX, camY, w, h);
+      // World border, subtly visible when near the edge.
+      const left = -camX + w / 2, top = -camY + h / 2;
+      ctx.strokeStyle = 'rgba(255,105,130,.38)'; ctx.lineWidth = 5;
+      ctx.strokeRect(left, top, snapshot.world.width, snapshot.world.height);
+      drawFood(snapshot.foods || [], camX, camY, w, h);
+      const ordered = snapshot.players.slice().sort((a, b) => (a.id === myId ? 1 : 0) - (b.id === myId ? 1 : 0));
+      for (const p of ordered) drawSnake(p, camX, camY, w, h);
+      drawMinimap(snapshot);
+    } else {
+      drawGrid(camX, camY, w, h);
+    }
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
